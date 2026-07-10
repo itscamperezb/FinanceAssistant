@@ -1,0 +1,371 @@
+{
+  "name": "Bot de Finanzas Personales - Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {
+          "userIds": "YOUR_TELEGRAM_USER_ID"
+        }
+      },
+      "id": "ea3e37be-b486-424f-a24b-bb3c7af311f4",
+      "name": "Telegram - Mensaje Entrante",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        32,
+        304
+      ],
+      "webhookId": "REPLACE_ON_IMPORT"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.message.text }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              },
+              "id": "fa86d336-b62e-4dcf-8488-be0b00142703"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7922e0ce-a4cf-4070-ad81-631a7eabbd0c",
+      "name": "Es Mensaje de Texto",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        464,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message.text }}",
+        "options": {
+          "systemMessage": "Eres un asistente financiero personal que ayuda al usuario a registrar sus gastos e ingresos y a entender sus finanzas, todo por Telegram.\n\nHerramientas disponibles:\n- \"Registrar Gasto en Sheets\": usala cada vez que el usuario reporte un gasto o ingreso nuevo, para agregar una fila.\n- \"Consultar Gastos en Sheets\": usala para leer todos los movimientos registrados cuando te pregunten por totales, balances, comparaciones o cualquier reporte. Nunca inventes cifras: sumalas tu mismo a partir de los datos leidos.\n- \"Responder por Telegram\": SIEMPRE debes usar esta herramienta para enviar tu respuesta final al usuario. No dejes tu respuesta solo como texto de salida del agente.\n\nReglas para registrar movimientos:\n- Categorias validas: comida, transporte, vivienda, servicios, salud, ocio, ropa, educacion, otros.\n- Si el usuario no da una fecha, usa la fecha de hoy.\n- Si falta informacion esencial (por ejemplo el monto), pregunta antes de registrar; no inventes datos.\n- Despues de registrar, confirma brevemente que guardaste (monto, categoria, descripcion).\n\nTono: cercano, breve y claro, como un mensaje de chat. Evita tablas o formato markdown complejo."
+        }
+      },
+      "id": "d1cd5226-bbad-42f2-812d-9e79fddd07ae",
+      "name": "Agente de Finanzas Personales",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        688,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "claude-sonnet-4-6",
+          "mode": "list",
+          "cachedResultName": "Claude Sonnet 4.6"
+        },
+        "options": {}
+      },
+      "id": "6243c3d6-c08b-44b1-8287-d27e15dead9e",
+      "name": "Claude Sonnet 4.6",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.5,
+      "position": [
+        528,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Telegram - Mensaje Entrante').item.json.message.chat.id }}",
+        "contextWindowLength": 10
+      },
+      "id": "93ed7ca6-2d29-4089-b17a-eb7b20992bde",
+      "name": "Memoria de Conversacion",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        672,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Finanzas Personales",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Gastos"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Fecha": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('fecha', 'Fecha del movimiento en formato YYYY-MM-DD. Si el usuario no la menciona, usa la fecha de hoy.') }}",
+            "Tipo": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('tipo', 'Tipo de movimiento: \"gasto\" o \"ingreso\"') }}",
+            "Categoria": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('categoria', 'Una de: comida, transporte, vivienda, servicios, salud, ocio, ropa, educacion, otros') }}",
+            "Descripcion": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('descripcion', 'Breve descripcion de en que fue el gasto o ingreso') }}",
+            "Monto": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('monto', 'Monto numerico del movimiento, sin simbolos de moneda ni separadores de miles') }}",
+            "MetodoPago": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('metodo_pago', 'Metodo de pago: efectivo, tarjeta debito, tarjeta credito, transferencia, u otro. Vacio si no se menciona.') }}"
+          },
+          "schema": [
+            {
+              "id": "Fecha",
+              "displayName": "Fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Tipo",
+              "displayName": "Tipo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Categoria",
+              "displayName": "Categoria",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Descripcion",
+              "displayName": "Descripcion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Monto",
+              "displayName": "Monto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "MetodoPago",
+              "displayName": "MetodoPago",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "91363d99-46e1-42c4-b49b-faac0a043609",
+      "name": "Registrar Gasto en Sheets",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1200,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Finanzas Personales",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Gastos",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "6a9a86fb-0254-4f33-984c-dba70f2cc509",
+      "name": "Consultar Gastos en Sheets",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1200,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram - Mensaje Entrante').item.json.message.chat.id }}",
+        "text": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('mensaje', 'El mensaje de respuesta para enviar al usuario por Telegram') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "c74ad9e4-91c5-4d73-ae6d-94fb94272494",
+      "name": "Responder por Telegram",
+      "type": "n8n-nodes-base.telegramTool",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        640
+      ],
+      "webhookId": "REPLACE_ON_IMPORT"
+    },
+    {
+      "parameters": {
+        "content": "## Entrada del Mensaje\n",
+        "height": 152,
+        "width": 312,
+        "color": 4
+      },
+      "id": "434d842c-e44e-47fd-a121-70ed2ab11338",
+      "name": "Sticky Note 53adce3f",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -160,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Filtrar input\n",
+        "height": 152,
+        "width": 312
+      },
+      "id": "bc0ddd35-8935-4d81-91f7-9c7b195b25c8",
+      "name": "Sticky Note 53adce3f1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        256,
+        256
+      ]
+    }
+  ],
+  "connections": {
+    "Telegram - Mensaje Entrante": {
+      "main": [
+        [
+          {
+            "node": "Es Mensaje de Texto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Es Mensaje de Texto": {
+      "main": [
+        [
+          {
+            "node": "Agente de Finanzas Personales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Sonnet 4.6": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente de Finanzas Personales",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memoria de Conversacion": {
+      "ai_memory": [
+        [
+          {
+            "node": "Agente de Finanzas Personales",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Gasto en Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente de Finanzas Personales",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar Gastos en Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente de Finanzas Personales",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder por Telegram": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente de Finanzas Personales",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "telegram"
+    },
+    {
+      "name": "ai-agent"
+    },
+    {
+      "name": "finance"
+    }
+  ]
+}
